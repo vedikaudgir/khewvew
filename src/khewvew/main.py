@@ -7,7 +7,8 @@ from collections.abc import Sequence
 from PySide6.QtWidgets import QApplication, QSystemTrayIcon
 
 from khewvew.config import AppConfig
-from khewvew.logging_config import configure_logging
+from khewvew.logging_config import application_data_directory, configure_logging
+from khewvew.storage.pet_state import PetStateStore
 from khewvew.ui.pet_window import PetWindow
 from khewvew.ui.tray import PetTrayIcon
 
@@ -29,23 +30,27 @@ def run(arguments: Sequence[str] | None = None) -> int:
     logger.info("Starting KhewVew; log file: %s", log_path)
 
     application = create_application(arguments)
-    pet_window = PetWindow(config)
+    state_store = PetStateStore(application_data_directory() / "pet_state.sqlite3")
     tray_icon: PetTrayIcon | None = None
-    if QSystemTrayIcon.isSystemTrayAvailable():
-        tray_icon = PetTrayIcon(pet_window)
-        tray_icon.show()
-        pet_window.set_hide_on_close(True)
-        application.setQuitOnLastWindowClosed(False)
-    else:
-        logger.warning("System tray is unavailable; closing the pet will exit the app.")
-        application.setQuitOnLastWindowClosed(True)
+    try:
+        pet_window = PetWindow(config, state_store)
+        if QSystemTrayIcon.isSystemTrayAvailable():
+            tray_icon = PetTrayIcon(pet_window)
+            tray_icon.show()
+            pet_window.set_hide_on_close(True)
+            application.setQuitOnLastWindowClosed(False)
+        else:
+            logger.warning("System tray is unavailable; closing the pet will exit the app.")
+            application.setQuitOnLastWindowClosed(True)
 
-    pet_window.show()
-    return_code = application.exec()
-    if tray_icon is not None:
-        tray_icon.hide()
-    logger.info("KhewVew stopped with exit code %s", return_code)
-    return return_code
+        pet_window.show()
+        return_code = application.exec()
+        logger.info("KhewVew stopped with exit code %s", return_code)
+        return return_code
+    finally:
+        if tray_icon is not None:
+            tray_icon.hide()
+        state_store.close()
 
 
 def main() -> int:
