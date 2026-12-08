@@ -1,18 +1,30 @@
 from __future__ import annotations
 
-from PySide6.QtCore import QPoint, Qt
-from PySide6.QtGui import QCloseEvent, QMouseEvent
-from PySide6.QtWidgets import QWidget
+from PySide6.QtCore import QPoint, QTimer, Qt
+from PySide6.QtGui import QCloseEvent, QKeySequence, QMouseEvent, QShortcut
+from PySide6.QtWidgets import QApplication, QMenu, QWidget
 
 from khewvew.config import AppConfig
-from khewvew.ui.character import CharacterWidget
+from khewvew.storage.pet_state import PetState, PetStateStore
+from khewvew.ui.character import CharacterMood, CharacterWidget, FeedingPhase
 
 
 class PetWindow(QWidget):
-    def __init__(self, config: AppConfig) -> None:
+    def __init__(
+        self,
+        config: AppConfig,
+        state_store: PetStateStore | None = None,
+    ) -> None:
         super().__init__()
         self._drag_position: QPoint | None = None
+        self._press_position: QPoint | None = None
+        self._is_dragging = False
         self._hide_on_close = False
+        self._owns_state_store = state_store is None
+        self._state_store = state_store or PetStateStore(":memory:")
+        self._pet_state = self._state_store.load()
+        self._recent_clicks = 0
+        self._interaction_menu: QMenu | None = None
         self.setWindowTitle(config.app_name)
         self.setToolTip("KhewVew")
         self.setWindowFlags(
@@ -24,13 +36,42 @@ class PetWindow(QWidget):
         self.setFixedSize(config.window_width, config.window_height)
         self._character = CharacterWidget(self)
         self._character.setGeometry(self.rect())
+        self._hunger_timer = QTimer(self)
+        self._hunger_timer.setInterval(60_000)
+        self._hunger_timer.timeout.connect(self._refresh_pet_state)
+        self._click_reset_timer = QTimer(self)
+        self._click_reset_timer.setSingleShot(True)
+        self._click_reset_timer.setInterval(1800)
+        self._click_reset_timer.timeout.connect(self._reset_recent_clicks)
+        self._hunger_timer.start()
+        self._mood_shortcuts: list[QShortcut] = []
+        for key, mood in (
+            ("1", CharacterMood.IDLE),
+            ("2", CharacterMood.SLEEPY),
+            ("3", CharacterMood.HAPPY),
+            ("4", CharacterMood.CURIOUS),
+        ):
+            shortcut = QShortcut(QKeySequence(key), self)
+            shortcut.setContext(Qt.ShortcutContext.WindowShortcut)
+            shortcut.activated.connect(
+                lambda selected_mood=mood: self._character.set_mood(selected_mood)
+            )
+            self._mood_shortcuts.append(shortcut)
+        if self._pet_state.is_hungry:
+            self._character.set_mood(CharacterMood.ANGRY)
 
     def set_hide_on_close(self, enabled: bool) -> None:
         self._hide_on_close = enabled
 
+    @property
+    def pet_state(self) -> PetState:
+        return self._pet_state
+
     def mousePressEvent(self, event: QMouseEvent) -> None:
         if event.button() == Qt.MouseButton.LeftButton:
-            self._drag_position = event.globalPosition().toPoint()
+            self._press_position = event.globalPosition().toPoint()
+            self._drag_position = self._press_position
+            self._is_dragging = False
             event.accept()
             return
         super().mousePressEvent(event)
@@ -38,6 +79,15 @@ class PetWindow(QWidget):
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
         if self._drag_position is not None and event.buttons() & Qt.MouseButton.LeftButton:
             current_position = event.globalPosition().toPoint()
+            if (
+                not self._is_dragging
+                and self._press_position is not None
+                and (current_position - self._press_position).manhattanLength()
+                < QApplication.startDragDistance()
+            ):
+                event.accept()
+                return
+            self._is_dragging = True
             self.move(self.pos() + current_position - self._drag_position)
             self._drag_position = current_position
             event.accept()
@@ -46,14 +96,73 @@ class PetWindow(QWidget):
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
         if event.button() == Qt.MouseButton.LeftButton:
+            was_click = not self._is_dragging
             self._drag_position = None
+            self._press_position = None
+            self._is_dragging = False
+            if was_click:
+                self._handle_pet_click(event.globalPosition().toPoint())
             event.accept()
             return
         super().mouseReleaseEvent(event)
+
+    def _handle_pet_click(self, position: QPoint) -> None:
+        self._refresh_pet_state()
+        if self._interaction_menu is not None:
+            self._interaction_menu.close()
+        self._recent_clicks += 1
+        self._click_reset_timer.start()
+        if self._pet_state.is_hungry:
+            self._character.set_mood(CharacterMood.ANGRY)
+        elif self._recent_clicks == 1:
+            self._character.set_mood(CharacterMood.EXCITED)
+        elif self._recent_clicks == 2:
+            self._character.set_mood(CharacterMood.SHOCKED)
+        else:
+            self._character.set_mood(CharacterMood.DISAPPOINTED)
+        menu = self._build_interaction_menu()
+        self._interaction_menu = menu
+        menu.popup(position)
+
+    def _build_interaction_menu(self) -> QMenu:
+        self._refresh_pet_state()
+        menu = QMenu(self)
+        hunger_label = "Hungry" if self._pet_state.is_hungry else "Hunger"
+        status = menu.addAction(f"{hunger_label}: {self._pet_state.hunger}%")
+        status.setEnabled(False)
+        menu.addSeparator()
+        feed_action = menu.addAction("Feed Spider")
+        feed_action.setEnabled(True)
+        feed_action.triggered.connect(self.feed_spider)
+        return menu
+
+    def feed_spider(self) -> None:
+        self._pet_state = self._state_store.feed_spider()
+        self._character.play_feeding()
+
+    def _refresh_pet_state(self) -> None:
+        self._pet_state = self._state_store.load()
+        if (
+            self._pet_state.is_hungry
+            and self._character.feeding_phase == FeedingPhase.INACTIVE
+            and self._character.mood != CharacterMood.ANGRY
+        ):
+            self._character.set_mood(CharacterMood.ANGRY)
+        elif (
+            not self._pet_state.is_hungry
+            and self._character.mood == CharacterMood.ANGRY
+        ):
+            self._character.set_mood(CharacterMood.IDLE)
+
+    def _reset_recent_clicks(self) -> None:
+        self._recent_clicks = 0
 
     def closeEvent(self, event: QCloseEvent) -> None:
         if self._hide_on_close:
             self.hide()
             event.ignore()
             return
+        self._hunger_timer.stop()
+        if self._owns_state_store:
+            self._state_store.close()
         event.accept()

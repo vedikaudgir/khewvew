@@ -21,6 +21,7 @@ def test_application_runs_and_logs_shutdown(monkeypatch, tmp_path) -> None:
     assert run([]) == 0
 
     log_path = tmp_path / "KhewVew" / "logs" / "khewvew.log"
+    assert (tmp_path / "KhewVew" / "pet_state.sqlite3").exists()
     assert "Starting KhewVew" in log_path.read_text(encoding="utf-8")
     assert "KhewVew stopped with exit code 0" in log_path.read_text(encoding="utf-8")
     for handler in logger.handlers[:]:

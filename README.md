@@ -1,8 +1,11 @@
 # KhewVew
 
-KhewVew is a native PySide6 desktop companion. This initial foundation includes
-a transparent, frameless, draggable pet window, a temporary painted character,
-system-tray controls, environment-based settings, and rotating local logs.
+KhewVew is a native PySide6 desktop companion. It includes a transparent,
+frameless, draggable pet window, system-tray controls, locally persisted hunger,
+and aligned 64×64 pixel-art animation frames extracted from the supplied
+reference sheet. Frames are rendered with nearest-neighbor scaling.
+Regenerate the extracted frames from the local reference sheet with
+`.\.venv\Scripts\python.exe tools\extract_reference_assets.py --animation all`.
 
 ## Requirements
 
@@ -21,8 +24,19 @@ py -3.12 -m venv .venv
 
 Alternatively, after installation, run `khewvew`.
 
-The pet can be dragged with the left mouse button. Close hides it to the system
-tray when a tray is available. Use the tray menu to show the pet or quit.
+Drag KhewVew with the left mouse button; click without dragging to open its
+interaction menu. Choose **Feed Spider** to see the spider approach, the
+mouth-open teeth pose, the eating pose, and a satisfied expression. Feeding is
+always available, reduces hunger, and increases the locally stored spider count.
+Hunger starts at 35, rises by one point every 15 minutes (up to 100), and high
+hunger triggers the reference sheet's angry expression.
+
+Idle behavior includes reference-frame blinking and looking around, gentle
+breathing, a small body bounce, sleeping, and occasional mouth-open expressions.
+Close hides KhewVew to the system tray when available. Use the tray menu to show
+the pet or quit.
+When the pet window is focused, press `1` for idle, `2` for sleepy, `3` for
+happy, or `4` for curious.
 
 ## Configuration
 
@@ -34,9 +48,9 @@ Settings are read from environment variables at startup:
 | `KHEWVEW_WINDOW_HEIGHT` | `180` | Pet window height in pixels (minimum 96) |
 | `KHEWVEW_LOG_LEVEL` | `INFO` | Python logging level |
 
-Logs are written under the user's local application-data directory in
-`KhewVew/logs/khewvew.log`, with size-based rotation. No activity observation
-or screenshot capture is implemented in this milestone.
+Logs and the SQLite pet state are stored under the user's local application-data
+directory (`KhewVew/logs/khewvew.log` and `KhewVew/pet_state.sqlite3`).
+Activity observation and screenshot capture are not implemented.
 
 ## Tests
 
