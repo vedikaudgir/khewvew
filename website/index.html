@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5eddb">
+    <meta
+      name="description"
+      content="Meet KhewVew: a tiny pixel-art desktop companion with a big personality and a fondness for spiders."
+    >
+    <title>KhewVew — a little monster on your desktop</title>
+    <link rel="icon" href="assets/idle.png" type="image/png">
+    <link rel="stylesheet" href="styles.css">
+    <script src="site.js" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+      <a class="brand" href="#top" aria-label="KhewVew home">
+        <img src="assets/idle.png" alt="" width="42" height="42">
+        <span>KhewVew</span>
+      </a>
+      <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav">
+        <span class="sr-only">Toggle navigation</span>
+        <span></span><span></span>
+      </button>
+      <nav class="site-nav" id="site-nav" aria-label="Main navigation">
+        <a href="#about">Meet KhewVew</a>
+        <a href="#features">Little things</a>
+        <a href="#privacy">Privacy</a>
+        <a class="nav-download" href="#download">Get KhewVew <span aria-hidden="true">↗</span></a>
+      </nav>
+    </header>
+
+    <main id="main">
+      <section class="hero paper-grid" id="top" aria-labelledby="hero-title">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="status-dot"></span> A tiny desktop creature</p>
+          <h1 id="hero-title">A little monster.<br><span>Right at home.</span></h1>
+          <p class="hero-lede">
+            A fluffy pixel pal for your Windows desktop. It blinks, explores,
+            gets hungry, and has exactly one thing to say.
+          </p>
+          <div class="hero-actions">
+            <button class="button button-primary" type="button" data-download-button disabled>
+              Checking for a release…
+            </button>
+            <a class="button button-quiet" href="#about">Meet the little one <span aria-hidden="true">↓</span></a>
+          </div>
+          <p class="download-status" data-release-status aria-live="polite">
+            Checking the latest GitHub release…
+          </p>
+          <div class="hero-footnote">
+            <span class="pixel-heart" aria-hidden="true">♥</span>
+            Native Windows app <span class="footnote-divider">·</span> Local by nature
+          </div>
+        </div>
+        <div class="hero-scene">
+          <div class="scene-sun" aria-hidden="true"></div>
+          <span class="spark spark-one" aria-hidden="true">✦</span>
+          <span class="spark spark-two" aria-hidden="true">✳</span>
+          <span class="speech-bubble" data-speech aria-live="polite">khewvew!</span>
+          <button class="pet-button" type="button" aria-label="Say hello to KhewVew">
+            <img class="hero-pet" data-pet-image src="assets/idle.png" alt="KhewVew, a round fluffy brown pixel-art monster with large eyes and tiny feet" width="256" height="256">
+          </button>
+          <span class="scene-ground" aria-hidden="true"></span>
+          <span class="scene-caption">tiny paws, big opinions</span>
+          <span class="scene-leaf leaf-one" aria-hidden="true">✦</span>
+          <span class="scene-leaf leaf-two" aria-hidden="true">✳</span>
+        </div>
+        <a class="scroll-cue" href="#about" aria-label="Scroll to meet KhewVew"><span></span></a>
+      </section>
+
+      <section class="intro section-wrap" id="about" aria-labelledby="about-title">
+        <div class="section-stamp" aria-hidden="true">01<br><span>HELLO</span></div>
+        <div class="intro-copy">
+          <p class="eyebrow">A creature of very few words</p>
+          <h2 id="about-title">This is KhewVew.<br><span>It lives on your desktop.</span></h2>
+          <p>
+            Curious, cozy, and a little bit carnivorous. KhewVew is a tiny
+            desktop companion with its own moods and routines—not a chatbot,
+            not a notification machine. It’ll watch the day go by, doze off,
+            and occasionally wonder what you’re up to.
+          </p>
+          <p class="quote-line"><span aria-hidden="true">“</span>khewkhew… vew!<span aria-hidden="true">”</span></p>
+        </div>
+        <div class="intro-aside">
+          <div class="note-card">
+            <span class="note-pin" aria-hidden="true"></span>
+            <p class="note-label">Important research</p>
+            <p class="note-title">Favourite snack</p>
+            <span class="spider-doodle" aria-label="A pixel spider">✣</span>
+            <p class="note-answer">spiders, obviously</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="features-section" id="features" aria-labelledby="features-title">
+        <div class="section-wrap">
+          <div class="section-heading">
+            <div class="section-stamp" aria-hidden="true">02<br><span>THE GOODS</span></div>
+            <div>
+              <p class="eyebrow">Small creature, full life</p>
+              <h2 id="features-title">A few things<br><span>it gets up to.</span></h2>
+            </div>
+            <p class="heading-aside">No quest log. No productivity lectures.<br>Just a pal being a pal.</p>
+          </div>
+          <div class="feature-grid">
+            <article class="feature-card feature-card-wide">
+              <span class="feature-number">01 / ALWAYS AROUND</span>
+              <div class="feature-illustration desktop-illustration" aria-hidden="true">
+                <span class="window-frame"><i></i><i></i><i></i><b></b></span>
+                <img src="assets/idle.png" alt="" width="100" height="100">
+              </div>
+              <h3>A little desktop company</h3>
+              <p>Floats above your windows, wiggles when you say hello, and can be dragged to a cozier corner.</p>
+            </article>
+            <article class="feature-card feature-card-cream">
+              <span class="feature-number">02 / PAYING ATTENTION</span>
+              <div class="feature-illustration eye-illustration" aria-hidden="true">
+                <span class="eye-shape"><i></i></span>
+                <span class="eye-shape eye-small"><i></i></span>
+              </div>
+              <h3>Notices the day</h3>
+              <p>On Windows, it can notice which app is in front and how long it’s been there. No screenshots or keystrokes.</p>
+            </article>
+            <article class="feature-card feature-card-brown">
+              <span class="feature-number">03 / A LITTLE OPINIONATED</span>
+              <div class="feature-illustration mood-illustration" aria-hidden="true">
+                <img src="assets/curious.png" alt="" width="96" height="96">
+                <span class="mood-mark">?</span>
+              </div>
+              <h3>Reacts in its own way</h3>
+              <p>Curious, happy, suspicious—or simply snoozing. Corrections can teach its local activity model over time.</p>
+            </article>
+            <article class="feature-card feature-card-food">
+              <span class="feature-number">04 / A GROWLING TUMMY</span>
+              <div class="feature-illustration food-illustration" aria-hidden="true">
+                <span class="pixel-spider">✣</span>
+                <span class="food-arrow">→</span>
+                <img src="assets/eating.png" alt="" width="92" height="92">
+              </div>
+              <h3>Spiders are on the menu</h3>
+              <p>Hunger builds with time. Offer a spider to start the little eating animation and leave a satisfied monster behind.</p>
+            </article>
+            <article class="feature-card feature-card-wide feature-card-sleep">
+              <span class="feature-number">05 / TAKING A BREATHER</span>
+              <div class="feature-illustration sleep-illustration" aria-hidden="true">
+                <img src="assets/sleeping.png" alt="" width="110" height="110">
+                <span class="zzz">z<span>z</span></span>
+              </div>
+              <h3>Little pixel-sized moods</h3>
+              <p>Expression sprites, blinks, gentle breathing, tiny bounces, sleepy stretches, and the occasional surprise.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="privacy-section" id="privacy" aria-labelledby="privacy-title">
+        <div class="section-wrap privacy-layout">
+          <div class="privacy-copy">
+            <div class="section-stamp stamp-light" aria-hidden="true">03<br><span>NO PEEPING</span></div>
+            <p class="eyebrow">A window into your day, not your screen</p>
+            <h2 id="privacy-title">Curious about<br><span>apps. Not secrets.</span></h2>
+            <p>
+              Activity observation happens on your PC. KhewVew doesn’t take
+              screenshots, read what you type, or send activity to a server.
+              You can pause observation from its menu.
+            </p>
+            <a class="text-link" href="#how-it-works">How it works <span aria-hidden="true">↘</span></a>
+          </div>
+          <div class="privacy-card">
+            <div class="privacy-card-header"><span class="privacy-dot"></span> KhewVew / keeping it local</div>
+            <div class="privacy-row"><span class="check-pixel" aria-hidden="true">✓</span><span>Window and app context</span><b>on this PC</b></div>
+            <div class="privacy-row"><span class="check-pixel" aria-hidden="true">✓</span><span>Learning from your corrections</span><b>on this PC</b></div>
+            <div class="privacy-row"><span class="no-pixel" aria-hidden="true">×</span><span>Screen captures or keystrokes</span><b>never</b></div>
+            <div class="privacy-row"><span class="no-pixel" aria-hidden="true">×</span><span>Cloud activity uploads</span><b>never</b></div>
+            <div class="pause-pill"><span class="pause-icon" aria-hidden="true">Ⅱ</span> Observation can be paused</div>
+            <img class="privacy-pet" src="assets/curious.png" alt="" width="100" height="100">
+          </div>
+        </div>
+      </section>
+
+      <section class="how-section section-wrap" id="how-it-works" aria-labelledby="how-title">
+        <div class="section-heading">
+          <div class="section-stamp" aria-hidden="true">04<br><span>THE HOW</span></div>
+          <div>
+            <p class="eyebrow">A simple little loop</p>
+            <h2 id="how-title">Lives here.<br><span>Learns here.</span></h2>
+          </div>
+        </div>
+        <div class="steps">
+          <article class="step">
+            <span class="step-index">A</span>
+            <h3>Hangs out</h3>
+            <p>The native Windows app stays on your desktop, animated and ready for a hello—or a snack.</p>
+          </article>
+          <span class="step-connector" aria-hidden="true">······›</span>
+          <article class="step">
+            <span class="step-index">B</span>
+            <h3>Notices context</h3>
+            <p>If observation is on, it records minimized activity features locally. Your window title is not saved.</p>
+          </article>
+          <span class="step-connector" aria-hidden="true">······›</span>
+          <article class="step">
+            <span class="step-index">C</span>
+            <h3>Gets corrected</h3>
+            <p>Only your explicit labels can train its model. Until there’s enough labelled data, it stays unsure.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="gallery-section" id="gallery" aria-labelledby="gallery-title">
+        <div class="section-wrap gallery-layout">
+          <div class="gallery-copy">
+            <p class="eyebrow">One fluffball, several feelings</p>
+            <h2 id="gallery-title">Pick a mood.<br><span>Any mood.</span></h2>
+            <p>These are real expression sprites from the desktop app. Tap one and see the little face change.</p>
+            <div class="mood-picker" role="group" aria-label="Choose a KhewVew expression">
+              <button type="button" data-mood="idle" aria-pressed="true">Idle</button>
+              <button type="button" data-mood="happy" aria-pressed="false">Happy</button>
+              <button type="button" data-mood="curious" aria-pressed="false">Curious</button>
+              <button type="button" data-mood="sleeping" aria-pressed="false">Sleepy</button>
+            </div>
+          </div>
+          <div class="gallery-display">
+            <div class="gallery-halo" aria-hidden="true"></div>
+            <img data-gallery-image src="assets/idle.png" alt="KhewVew's idle expression" width="240" height="240">
+            <span class="gallery-label" data-gallery-label>idle / just vibing</span>
+            <span class="gallery-stars" aria-hidden="true">✳　✦</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="download-section" id="download" aria-labelledby="download-title">
+        <div class="download-inner">
+          <span class="download-star star-left" aria-hidden="true">✦</span>
+          <img src="assets/happy.png" alt="" width="128" height="128">
+          <p class="eyebrow">A tiny companion for Windows</p>
+          <h2 id="download-title">Room for one<br><span>more little friend?</span></h2>
+          <p class="download-description">KhewVew is a native desktop app. The Windows installer will be linked here when a release is published.</p>
+          <button class="button button-download" type="button" data-download-button disabled>
+            Checking for a release…
+          </button>
+          <p class="download-status download-status-bottom" data-release-status aria-live="polite">
+            Checking the latest GitHub release…
+          </p>
+          <p class="requirements">Windows 10 or later <span>·</span> 64-bit <span>·</span> Python not required for the packaged app</p>
+          <details class="install-details">
+            <summary>What happens when a release is ready?</summary>
+            <ol>
+              <li>Download the signed-off KhewVew Windows installer from GitHub Releases.</li>
+              <li>Open the installer and follow the setup steps.</li>
+              <li>Launch KhewVew from the Start menu; it can sit quietly in the system tray.</li>
+            </ol>
+          </details>
+          <a class="release-link" data-release-page href="https://github.com/vedikaudgir/khewvew/releases" target="_blank" rel="noopener noreferrer">Check GitHub Releases <span aria-hidden="true">↗</span></a>
+          <span class="download-star star-right" aria-hidden="true">✳</span>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <a class="brand footer-brand" href="#top">
+        <img src="assets/idle.png" alt="" width="38" height="38">
+        <span>KhewVew</span>
+      </a>
+      <p class="footer-note">Made of pixels, fluff, and a suspicious number of spiders.</p>
+      <div class="footer-links">
+        <a href="https://github.com/vedikaudgir/khewvew" target="_blank" rel="noopener noreferrer">GitHub <span aria-hidden="true">↗</span></a>
+        <a href="https://github.com/vedikaudgir/khewvew/issues" target="_blank" rel="noopener noreferrer">Contact / issues <span aria-hidden="true">↗</span></a>
+        <span>Character art: KhewVew project sprites</span>
+      </div>
+      <p class="copyright">© <span data-year></span> KhewVew. Tiny monster, big desktop.</p>
+    </footer>
+  </body>
+</html>

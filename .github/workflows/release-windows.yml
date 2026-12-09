@@ -1,0 +1,80 @@
+name: Windows release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing semantic version tag, for example v0.1.0
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-2022
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/tags/{0}', inputs.tag) || github.ref }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          choco install innosetup --version=6.7.1 --yes --no-progress
+          if (-not (Get-Command ISCC.exe -ErrorAction SilentlyContinue)) {
+            throw "Inno Setup compiler (ISCC.exe) is not available on PATH."
+          }
+
+      - name: Resolve release version and notes
+        id: release
+        shell: pwsh
+        run: |
+          $tag = if ($env:GITHUB_EVENT_NAME -eq "workflow_dispatch") { "${{ inputs.tag }}" } else { $env:GITHUB_REF_NAME }
+          if ($tag -notmatch '^v(?<version>\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$') {
+            throw "Release tag must use semantic versioning, for example v0.1.0."
+          }
+          $version = $Matches.version
+          $notes = "release-notes/v$version.md"
+          if (-not (Test-Path -LiteralPath $notes)) {
+            throw "Release notes are missing: $notes"
+          }
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "notes=$notes" >> $env:GITHUB_OUTPUT
+
+      - name: Install app and packaging dependencies
+        shell: pwsh
+        run: python -m pip install -e ".[dev,packaging]"
+
+      - name: Run test suite
+        shell: pwsh
+        run: |
+          $env:QT_QPA_PLATFORM = "offscreen"
+          python -m pytest
+
+      - name: Build and verify Windows installer
+        shell: pwsh
+        run: .\scripts\build_windows.ps1 -Version "${{ steps.release.outputs.version }}"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.release.outputs.tag }}
+          name: KhewVew ${{ steps.release.outputs.tag }}
+          body_path: ${{ steps.release.outputs.notes }}
+          files: dist/installer/KhewVew-Setup-${{ steps.release.outputs.version }}.exe
+          fail_on_unmatched_files: true
+          draft: false
+          prerelease: false
