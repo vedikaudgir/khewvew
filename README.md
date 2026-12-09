@@ -80,3 +80,49 @@ of hunger and feeding.
 $env:QT_QPA_PLATFORM = "offscreen"
 .\.venv\Scripts\python.exe -m pytest
 ```
+
+## Website development
+
+The static landing page lives in [`website/`](website/). It has no Node.js or
+build-tool dependency. From the repository root, serve it locally with:
+
+```powershell
+py -m http.server 8000 --directory website
+```
+
+Then open `http://localhost:8000`. The download controls check the latest public
+GitHub Release and only enable a download when its actual
+`KhewVew-Setup-<version>.exe` asset exists. The first release is not available
+until the Windows release workflow publishes one. GitHub Pages can be enabled
+in repository Settings → Pages by selecting **GitHub Actions** as the source;
+the website workflow then deploys `website/` on pushes to `main` or
+`ModelfirstTry`.
+
+## Build a Windows installer
+
+Builds use Python 3.12, PyInstaller, and Inno Setup 6. Install Inno Setup 6
+(`ISCC.exe`) and run this from PowerShell on Windows:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -e ".[dev,packaging]"
+.\scripts\build_windows.ps1 -Version 0.1.0
+```
+
+The script requires its semantic version to match `pyproject.toml`. It packages
+the native app, includes the character sprites and Windows activity-observation
+dependencies, launches the bundled executable as a smoke test, creates a
+per-user installer under `dist\installer\`, installs it into a temporary
+directory, launches the installed app, and tests the generated uninstaller.
+Generated output stays under ignored `build\` and `dist\` directories; do not
+commit installers, executables, virtual environments, or model/user data.
+To build and test just the app bundle when Inno Setup is unavailable, pass
+`-SkipInstaller`; that does not create a downloadable installer.
+
+To publish a release, update the project version and matching
+`release-notes\v<version>.md`, commit those changes, and push a matching
+`v<version>` tag (for example `v0.1.0`). The Windows release workflow verifies
+the tag/version/notes, builds and tests the installer on Windows, then attaches
+the installer to the GitHub Release. It needs GitHub Actions to have permission
+to write repository contents. Until that release asset exists, the website
+clearly reports that no installer is available and does not offer a placeholder
+download.
