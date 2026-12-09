@@ -1,12 +1,19 @@
 from __future__ import annotations
 
+import logging
+
 from PySide6.QtCore import QPoint, QTimer, Qt
 from PySide6.QtGui import QCloseEvent, QKeySequence, QMouseEvent, QShortcut
 from PySide6.QtWidgets import QApplication, QMenu, QWidget
 
+from khewvew.activity.monitor import ActivityMonitor
+from khewvew.activity.types import ActivityLabel
 from khewvew.config import AppConfig
 from khewvew.storage.pet_state import PetState, PetStateStore
 from khewvew.ui.character import CharacterMood, CharacterWidget, FeedingPhase
+
+
+_LOGGER = logging.getLogger("khewvew.ui.pet_window")
 
 
 class PetWindow(QWidget):
@@ -14,6 +21,7 @@ class PetWindow(QWidget):
         self,
         config: AppConfig,
         state_store: PetStateStore | None = None,
+        activity_monitor: ActivityMonitor | None = None,
     ) -> None:
         super().__init__()
         self._drag_position: QPoint | None = None
@@ -22,6 +30,7 @@ class PetWindow(QWidget):
         self._hide_on_close = False
         self._owns_state_store = state_store is None
         self._state_store = state_store or PetStateStore(":memory:")
+        self._activity_monitor = activity_monitor
         self._pet_state = self._state_store.load()
         self._recent_clicks = 0
         self._interaction_menu: QMenu | None = None
@@ -44,6 +53,10 @@ class PetWindow(QWidget):
         self._click_reset_timer.setInterval(1800)
         self._click_reset_timer.timeout.connect(self._reset_recent_clicks)
         self._hunger_timer.start()
+        if self._activity_monitor is not None:
+            self._activity_monitor.reaction_requested.connect(
+                self._handle_activity_reaction
+            )
         self._mood_shortcuts: list[QShortcut] = []
         for key, mood in (
             ("1", CharacterMood.IDLE),
@@ -134,7 +147,79 @@ class PetWindow(QWidget):
         feed_action = menu.addAction("Feed Spider")
         feed_action.setEnabled(True)
         feed_action.triggered.connect(self.feed_spider)
+        menu.addSeparator()
+        self.add_activity_controls(menu)
         return menu
+
+    def add_activity_controls(self, menu: QMenu) -> None:
+        controls = menu.addMenu("Activity observation")
+        monitor = self._activity_monitor
+        if monitor is None:
+            unavailable = controls.addAction("Observation is not configured")
+            unavailable.setEnabled(False)
+            return
+
+        state = monitor.state
+        status_text = f"Status: {state.capitalize()}"
+        if state == "unavailable" and monitor.last_error:
+            status_text = f"Unavailable: {monitor.last_error}"
+        status = controls.addAction(status_text)
+        status.setEnabled(False)
+
+        pause_action = controls.addAction("Pause observation")
+        pause_action.setEnabled(state in ("starting", "running"))
+        pause_action.triggered.connect(lambda: monitor.pause())
+        resume_action = controls.addAction("Resume observation")
+        resume_action.setEnabled(state in ("paused", "unavailable"))
+        resume_action.triggered.connect(lambda: monitor.resume())
+
+        controls.addSeparator()
+        latest = monitor.latest_prediction
+        corrections = controls.addMenu("Correct latest prediction")
+        if latest is None:
+            no_prediction = corrections.addAction("No prediction available yet")
+            no_prediction.setEnabled(False)
+            return
+
+        prediction_label = latest.label
+        confidence = latest.confidence
+        summary = controls.addAction(
+            f"Latest: {prediction_label.value} ({confidence:.0%})"
+        )
+        summary.setEnabled(False)
+        for label in (
+            ActivityLabel.PRODUCTIVE,
+            ActivityLabel.DISTRACTION,
+            ActivityLabel.NEUTRAL,
+        ):
+            action = corrections.addAction(f"Correct to {label.value}")
+            action.triggered.connect(
+                lambda checked=False, selected=label: (
+                    monitor.correct_latest_prediction(selected)
+                )
+            )
+
+    def _handle_activity_reaction(self, reaction: str) -> None:
+        self._refresh_pet_state()
+        if (
+            self._pet_state.is_hungry
+            or self._character.feeding_phase != FeedingPhase.INACTIVE
+        ):
+            return
+        reaction_moods = {
+            "happy": CharacterMood.HAPPY,
+            "curious": CharacterMood.CURIOUS,
+            "suspicious": CharacterMood.SUSPICIOUS,
+            "idle": CharacterMood.IDLE,
+        }
+        mood = reaction_moods.get(reaction)
+        if mood is not None:
+            self._character.set_mood(mood)
+        elif reaction == "nudge":
+            self._character.set_mood(CharacterMood.CURIOUS)
+            self._character.play_nudge()
+        elif reaction != "leave_alone":
+            _LOGGER.warning("Ignored unsupported activity reaction: %s", reaction)
 
     def feed_spider(self) -> None:
         self._pet_state = self._state_store.feed_spider()

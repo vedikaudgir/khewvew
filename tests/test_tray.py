@@ -16,7 +16,14 @@ def test_tray_menu_controls_pet_visibility() -> None:
     actions = tray.contextMenu().actions()
     labels = [action.text() for action in actions]
 
-    assert labels == ["Show KhewVew", "Hide KhewVew", "", "Quit"]
+    assert labels == [
+        "Show KhewVew",
+        "Hide KhewVew",
+        "",
+        "Activity observation",
+        "",
+        "Quit",
+    ]
     actions[0].trigger()
     assert window.isVisible()
     actions[1].trigger()

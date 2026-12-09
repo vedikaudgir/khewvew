@@ -6,6 +6,7 @@ from collections.abc import Sequence
 
 from PySide6.QtWidgets import QApplication, QSystemTrayIcon
 
+from khewvew.activity.monitor import ActivityMonitor
 from khewvew.config import AppConfig
 from khewvew.logging_config import application_data_directory, configure_logging
 from khewvew.storage.pet_state import PetStateStore
@@ -30,10 +31,17 @@ def run(arguments: Sequence[str] | None = None) -> int:
     logger.info("Starting KhewVew; log file: %s", log_path)
 
     application = create_application(arguments)
-    state_store = PetStateStore(application_data_directory() / "pet_state.sqlite3")
+    data_directory = application_data_directory()
+    state_store = PetStateStore(data_directory / "pet_state.sqlite3")
+    activity_monitor: ActivityMonitor | None = None
     tray_icon: PetTrayIcon | None = None
     try:
-        pet_window = PetWindow(config, state_store)
+        activity_monitor = ActivityMonitor(
+            data_directory / "activity.sqlite3",
+            data_directory / "models",
+        )
+        pet_window = PetWindow(config, state_store, activity_monitor)
+        activity_monitor.start()
         if QSystemTrayIcon.isSystemTrayAvailable():
             tray_icon = PetTrayIcon(pet_window)
             tray_icon.show()
@@ -50,6 +58,8 @@ def run(arguments: Sequence[str] | None = None) -> int:
     finally:
         if tray_icon is not None:
             tray_icon.hide()
+        if activity_monitor is not None:
+            activity_monitor.close()
         state_store.close()
 
 
