@@ -50,7 +50,29 @@ Settings are read from environment variables at startup:
 
 Logs and the SQLite pet state are stored under the user's local application-data
 directory (`KhewVew/logs/khewvew.log` and `KhewVew/pet_state.sqlite3`).
-Activity observation and screenshot capture are not implemented.
+
+## Activity intelligence
+
+On Windows, KhewVew locally observes the foreground application, executable,
+window title, application-switch frequency, system idle duration, and time of
+day. It does not capture screenshots, keystrokes, passwords, or typed content,
+and does not upload activity data. Activity records and trained model artifacts
+are stored locally in `KhewVew/activity.sqlite3` and `KhewVew/models/`.
+
+Click KhewVew and open **Activity observation** to see its status, pause or
+resume monitoring, and correct the latest prediction to **PRODUCTIVE**,
+**DISTRACTION**, or **NEUTRAL**. Window titles are used only to derive minimized
+features; raw titles are not stored. Application and executable names are
+retained as local session context, but are not model inputs. Only explicit user
+corrections become training labels; unconfirmed predictions are never used as
+labels.
+
+The initial Random Forest requires at least eight user-labelled sessions,
+examples from at least two categories, and sufficient examples for a stratified
+validation split before training. Until then, or when confidence is low, the
+prediction remains **UNKNOWN**. Trained model versions and validation accuracy,
+precision, recall, and F1 are stored locally. Activity reactions are independent
+of hunger and feeding.
 
 ## Tests
 

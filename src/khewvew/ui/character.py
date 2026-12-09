@@ -457,6 +457,9 @@ class CharacterWidget(QWidget):
         self._spider_animation.start()
         self._feeding_timer.start(760)
 
+    def play_nudge(self) -> None:
+        self._bounce_animation.start()
+
     def _advance_feeding(self) -> None:
         if self._feeding_phase == FeedingPhase.APPROACH:
             self._feeding_phase = FeedingPhase.TEETH

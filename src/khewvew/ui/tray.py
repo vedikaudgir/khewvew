@@ -32,6 +32,8 @@ class PetTrayIcon(QSystemTrayIcon):
         hide_action = menu.addAction("Hide KhewVew")
         hide_action.triggered.connect(self._pet_window.hide)
         menu.addSeparator()
+        self._pet_window.add_activity_controls(menu)
+        menu.addSeparator()
         quit_action = menu.addAction("Quit")
         quit_action.triggered.connect(self._quit)
         self.setContextMenu(menu)
