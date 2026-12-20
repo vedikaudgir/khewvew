@@ -1,21 +1,11 @@
 from __future__ import annotations
 
 import logging
-import os
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 from khewvew.config import AppConfig
-
-
-def application_data_directory() -> Path:
-    if os.name == "nt":
-        base_directory = os.getenv("LOCALAPPDATA")
-        base_path = Path(base_directory) if base_directory else Path.home() / "AppData" / "Local"
-    else:
-        state_directory = os.getenv("XDG_STATE_HOME")
-        base_path = Path(state_directory) if state_directory else Path.home() / ".local" / "state"
-    return base_path / "KhewVew"
+from khewvew.platforms import application_data_directory
 
 
 def configure_logging(config: AppConfig) -> Path:

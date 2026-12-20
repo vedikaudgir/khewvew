@@ -3,7 +3,9 @@ from __future__ import annotations
 import logging
 import sys
 from collections.abc import Sequence
+from pathlib import Path
 
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QSystemTrayIcon
 
 from khewvew.activity.monitor import ActivityMonitor
@@ -21,6 +23,8 @@ def create_application(arguments: Sequence[str] | None = None) -> QApplication:
     application = QApplication(list(arguments) if arguments is not None else sys.argv)
     application.setApplicationName("KhewVew")
     application.setOrganizationName("KhewVew")
+    icon_path = Path(__file__).parent / "assets" / "sprites" / "idle" / "frame_00.png"
+    application.setWindowIcon(QIcon(str(icon_path)))
     return application
 
 

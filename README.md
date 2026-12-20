@@ -1,103 +1,113 @@
 # KhewVew
 
-**An interactive pixel-art desktop companion.**
+**An interactive pixel-art desktop companion for Windows and macOS.**
 
-KhewVew is a lightweight desktop pet designed to bring a living, interactive character to your workspace. Built with Python and PySide6, it features animated pixel-art graphics, dynamic moods, interactive behaviours, and desktop activity awareness.
+KhewVew is built with Python and PySide6. It features a transparent, draggable
+desktop pet, animated moods, food interactions, activity awareness, and four
+selectable pets: KhewVew, Momo, Bobo, and Piku (formerly Yume).
 
----
+## Features
 
-## Preview
+- Animated pixel-art pets with moods, idle behaviours, and interactions.
+- Persistent pet selection and local pet state.
+- A frameless, transparent, always-on-top desktop widget.
+- Windows system-tray controls and a native macOS menu-bar status item.
+- Optional foreground application and window-title observation.
+- Local productivity/distraction classification based only on explicit user
+  corrections; the app does not take screenshots or record keystrokes.
 
-<img width="1600" height="900" alt="WhatsApp Image 2026-12-11 at 18 49 19 (1)" src="https://github.com/user-attachments/assets/baed80ca-9f15-4151-8084-d97e4ab1e3a3" />
-<img width="1600" height="900" alt="WhatsApp Image 2026-12-11 at 18 49 19 (2)" src="https://github.com/user-attachments/assets/c6230d37-f369-4c6d-8e9c-87a72876e6f0" />
-<img width="1600" height="900" alt="WhatsApp Image 2026-12-11 at 18 49 19 (3)" src="https://github.com/user-attachments/assets/7f957191-1653-472d-87d9-d13783cbbcd0" />
+## Install a release
 
+Download a platform-matched build from
+[GitHub Releases](https://github.com/vedikaudgir/khewvew/releases):
 
-## Key Features
+- **Windows:** `KhewVew-Setup-<version>.exe`. Run the installer and launch
+  KhewVew from the Start menu or desktop shortcut.
+- **Apple Silicon Mac:** `KhewVew-macos-arm64.zip`.
+- **Intel Mac:** `KhewVew-macos-x86_64.zip`.
 
-- **Pixel-Art Animation:** Custom sprite-based animations and character expressions.
-- **Mood System:** Dynamic character states such as Happy, Sleepy, and Curious.
-- **Interactive Pet Mechanics:** Hunger, feeding, and user interactions.
-- **Desktop Widget:** Transparent, draggable, always-on-top interface.
-- **Activity Awareness:** Observes active application usage to enable context-aware behaviour.
-- **System Tray Integration:** Background execution and convenient application controls.
+The packaged macOS app requires macOS 13 or later.
+For either Mac build, unzip the archive and drag `KhewVew.app` into
+`/Applications`. Open KhewVew from Applications. Python is not required for
+packaged builds.
 
-## Built With
+The macOS builds are currently unsigned and not notarized. macOS may warn that
+the app is from an unidentified developer. Only if you trust the downloaded
+release, open it with Control-click > **Open**, or use **System Settings >
+Privacy & Security > Open Anyway** after the first blocked launch. This project
+does not purchase or use an Apple Developer certificate or paid notarization
+service. Signing and notarization are required for a seamless Gatekeeper launch
+from the internet; distributing that way requires an Apple Developer ID signing
+identity and Apple's notarization service.
 
-- Python 3.12
-- PySide6
-- PyWin32
-- Custom Pixel-Art Assets
+## Run from source
 
-## Getting Started
+Python 3.12 or newer is required.
 
-### Requirements
+### Windows
 
-- Python 3.12+
-- Git
-- Windows for Windows-specific activity monitoring
-
-### Installation
-
-```bash
-git clone https://github.com/YOUR_USERNAME/KhewVew.git
-cd KhewVew
+```powershell
+py -3.12 -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install -e .
+python -m khewvew
 ```
 
-Create a virtual environment:
+### macOS
 
 ```bash
-python -m venv .venv
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e .
+python -m khewvew
 ```
 
-Activate the environment:
+On macOS, KhewVew uses the Cocoa foreground-application API and Core Graphics
+window metadata. No Accessibility or Screen Recording permission is requested
+for basic tracking. macOS may omit a window title for some applications; in that
+case KhewVew continues tracking the application and leaves the title blank. It
+does not try to bypass privacy controls. Activity data and models are stored
+locally under `~/Library/Application Support/KhewVew`.
+
+Windows activity observation uses PyWin32. If observation cannot be initialized
+or the operating system does not provide the requested metadata, the pet and
+other features continue to work and observation is marked unavailable.
+
+## Build and test
+
+Run the test suite with:
 
 ```bash
-.venv\Scripts\activate
+python -m pip install -e ".[dev,packaging]"
+python -m pytest
 ```
 
-Install dependencies:
+The Windows release workflow builds and smoke-tests the existing per-user
+installer. On a native Mac, build one architecture at a time:
 
 ```bash
-pip install -r requirements.txt
+bash scripts/build_macos.sh arm64
+# or, on an Intel Mac:
+bash scripts/build_macos.sh x86_64
 ```
 
-Launch the application:
+The macOS build creates and smoke-tests a `.app` bundle and packages it as a
+zip. Apple Silicon and Intel use separate native runners so each bundle contains
+matching Python and native dependencies.
 
-```bash
-python main.py
-```
+## Local data and privacy
 
-## Core Concepts
+Pet state, selected pet, activity observations, and trained models are stored
+locally. Window titles are used transiently to derive activity features; raw
+titles and screenshots are not persisted. Only explicit user corrections are
+used to train the productivity classifier. Activity observation can be paused
+from the pet's interaction menu.
+
+## Project layout
 
 | Component | Responsibility |
 |---|---|
-| Character | Rendering, animations, and expressions |
-| Mood System | Managing character moods and states |
-| Pet Mechanics | Hunger and interaction management |
-| Activity Monitoring | Observing active desktop applications |
-| Behaviour Logic | Determining character responses |
-
-## Development Roadmap
-
-- [x] Pixel-art character implementation
-- [x] Desktop widget integration
-- [x] Basic character animations
-- [x] Interactive mood system
-- [x] Hunger and feeding mechanics
-- [ ] Expanded behavioural system
-- [ ] Improved activity classification
-- [ ] Additional animations and interactions
-- [ ] Standalone installer and distribution
-
-## Privacy
-
-KhewVew is designed to observe desktop activity without requiring access to personal document contents. Activity monitoring should remain transparent and limited to the functionality needed by the application.
-
-## Contributing
-
-Contributions and suggestions are welcome. Feel free to open an issue to report bugs, suggest improvements, or discuss new features.
-
----
-
-**KhewVew** — A little life on your desktop.
+| `khewvew.ui` | Shared pet widget, animations, selection, and controls |
+| `khewvew.activity` | Platform-neutral observation, classification, and storage |
+| `khewvew.platforms` | Windows/macOS OS adapters and native window behavior |
+| `khewvew.storage` | Persistent pet settings and state |

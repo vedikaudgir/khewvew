@@ -20,6 +20,7 @@ def test_tray_menu_controls_pet_visibility() -> None:
         "Show KhewVew",
         "Hide KhewVew",
         "",
+        "Choose Your Pet",
         "Activity observation",
         "",
         "Quit",
@@ -28,6 +29,22 @@ def test_tray_menu_controls_pet_visibility() -> None:
     assert window.isVisible()
     actions[1].trigger()
     assert not window.isVisible()
+
+    tray.hide()
+    window.close()
+    application.quit()
+
+
+def test_tray_names_follow_the_selected_pet() -> None:
+    application = QApplication.instance() or QApplication([])
+    window = PetWindow(AppConfig())
+    tray = PetTrayIcon(window)
+
+    window.set_selected_pet("momo")
+
+    assert tray._show_action.text() == "Show Momo"
+    assert tray._hide_action.text() == "Hide Momo"
+    assert tray.toolTip() == "Momo"
 
     tray.hide()
     window.close()

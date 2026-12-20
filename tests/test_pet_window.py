@@ -61,3 +61,27 @@ def test_window_moves_by_drag_delta() -> None:
     assert window.pos() == QPoint(120, 115)
     window.close()
     application.quit()
+
+
+def test_window_starts_and_remains_within_available_screen_geometry() -> None:
+    application = QApplication.instance() or QApplication([])
+    window = PetWindow(AppConfig())
+    screen = application.primaryScreen()
+    assert screen is not None
+    available = screen.availableGeometry()
+
+    assert window.x() == max(
+        available.left(),
+        available.right() + 1 - window.width() - 16,
+    )
+    assert window.y() == max(
+        available.top(),
+        available.bottom() + 1 - window.height() - 16,
+    )
+
+    window.move(available.right() + 400, available.bottom() + 400)
+    window._keep_on_screen()
+    assert available.contains(window.frameGeometry())
+
+    window.close()
+    application.quit()

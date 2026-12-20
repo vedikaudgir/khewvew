@@ -10,7 +10,8 @@ from typing import Callable
 HUNGER_THRESHOLD = 75
 HUNGER_INTERVAL_SECONDS = 15 * 60
 HUNGER_PER_INTERVAL = 1
-SPIDER_HUNGER_REDUCTION = 35
+FOOD_HUNGER_REDUCTION = 35
+SPIDER_HUNGER_REDUCTION = FOOD_HUNGER_REDUCTION
 _INITIAL_HUNGER = 35
 
 
@@ -62,6 +63,14 @@ class PetStateStore:
                 """,
                 (_INITIAL_HUNGER, self._clock()),
             )
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS app_settings (
+                    key TEXT PRIMARY KEY,
+                    value TEXT NOT NULL
+                )
+                """
+            )
 
     def load(self) -> PetState:
         now = self._clock()
@@ -71,12 +80,17 @@ class PetStateStore:
         return self._to_state(row)
 
     def feed_spider(self) -> PetState:
+        return self.feed_food("spider")
+
+    def feed_food(self, food_name: str) -> PetState:
+        if not isinstance(food_name, str) or not food_name.strip():
+            raise ValueError("food_name must be a non-empty string.")
         now = self._clock()
         connection = self._connection_or_raise()
         with connection:
             current = self._advance_hunger(connection, now)
-            hunger = max(0, current["hunger"] - SPIDER_HUNGER_REDUCTION)
-            spiders_eaten = current["spiders_eaten"] + 1
+            hunger = max(0, current["hunger"] - FOOD_HUNGER_REDUCTION)
+            spiders_eaten = current["spiders_eaten"] + int(food_name == "spider")
             last_updated = max(now, current["last_updated"])
             connection.execute(
                 """
@@ -87,6 +101,27 @@ class PetStateStore:
                 (hunger, spiders_eaten, last_updated),
             )
         return PetState(hunger, spiders_eaten, last_updated)
+
+    def get_selected_pet(self, default: str = "khewvew") -> str:
+        connection = self._connection_or_raise()
+        row = connection.execute(
+            "SELECT value FROM app_settings WHERE key = 'selected_pet'"
+        ).fetchone()
+        return default if row is None else str(row["value"])
+
+    def set_selected_pet(self, pet_id: str) -> None:
+        if not isinstance(pet_id, str) or not pet_id.strip():
+            raise ValueError("pet_id must be a non-empty string.")
+        connection = self._connection_or_raise()
+        with connection:
+            connection.execute(
+                """
+                INSERT INTO app_settings (key, value)
+                VALUES ('selected_pet', ?)
+                ON CONFLICT(key) DO UPDATE SET value = excluded.value
+                """,
+                (pet_id,),
+            )
 
     def close(self) -> None:
         connection = self._connection

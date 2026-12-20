@@ -4,96 +4,14 @@ import time
 import uuid
 from collections import deque
 from datetime import datetime
-from pathlib import Path
-from typing import Callable, Protocol
+from typing import Callable
 
+from khewvew.activity.platforms.base import (
+    ActivityObservationError,
+    WindowMetadataApi,
+)
 from khewvew.activity.types import ActivityObservation
-
-
-class ActivityObservationError(RuntimeError):
-    """Raised when local foreground-window observation cannot be initialized."""
-
-
-class WindowMetadataApi(Protocol):
-    def foreground_window(self) -> int | None: ...
-
-    def window_title(self, handle: int) -> str: ...
-
-    def window_class(self, handle: int) -> str: ...
-
-    def executable_name(self, handle: int) -> str | None: ...
-
-    def system_idle_seconds(self) -> float | None: ...
-
-
-class Win32WindowMetadataApi:
-    def __init__(self) -> None:
-        try:
-            import pywintypes
-            import win32api
-            import win32con
-            import win32gui
-            import win32process
-        except ImportError as error:
-            raise ActivityObservationError(
-                "PyWin32 is required for local Windows activity observation."
-            ) from error
-
-        self._pywintypes = pywintypes
-        self._win32api = win32api
-        self._win32con = win32con
-        self._win32gui = win32gui
-        self._win32process = win32process
-
-    def foreground_window(self) -> int | None:
-        try:
-            return self._win32gui.GetForegroundWindow() or None
-        except self._pywintypes.error:
-            return None
-
-    def window_title(self, handle: int) -> str:
-        try:
-            return self._win32gui.GetWindowText(handle) or ""
-        except self._pywintypes.error:
-            return ""
-
-    def window_class(self, handle: int) -> str:
-        try:
-            return self._win32gui.GetClassName(handle) or ""
-        except self._pywintypes.error:
-            return ""
-
-    def executable_name(self, handle: int) -> str | None:
-        try:
-            _, process_id = self._win32process.GetWindowThreadProcessId(handle)
-            access = (
-                self._win32con.PROCESS_QUERY_INFORMATION
-                | self._win32con.PROCESS_VM_READ
-            )
-            process_handle = self._win32api.OpenProcess(access, False, process_id)
-        except self._pywintypes.error:
-            return None
-        if not process_handle:
-            return None
-        try:
-            executable_path = self._win32process.GetModuleFileNameEx(
-                process_handle,
-                0,
-            )
-            return Path(executable_path).name or None
-        except self._pywintypes.error:
-            return None
-        finally:
-            self._win32api.CloseHandle(process_handle)
-
-    def system_idle_seconds(self) -> float | None:
-        try:
-            last_input_tick = self._win32api.GetLastInputInfo()
-            tick_count = self._win32api.GetTickCount()
-        except (AttributeError, self._pywintypes.error):
-            return None
-        elapsed_ms = (tick_count - last_input_tick) & 0xFFFFFFFF
-        return elapsed_ms / 1000.0
+from khewvew.platforms import create_window_metadata_api
 
 
 class ActiveWindowCollector:
@@ -104,7 +22,7 @@ class ActiveWindowCollector:
         monotonic: Callable[[], float] = time.monotonic,
         wall_clock: Callable[[], datetime] = lambda: datetime.now().astimezone(),
     ) -> None:
-        self._api = api or Win32WindowMetadataApi()
+        self._api = api if api is not None else create_window_metadata_api()
         self._monotonic = monotonic
         self._wall_clock = wall_clock
         self._active_identity: str | None = None
@@ -120,9 +38,17 @@ class ActiveWindowCollector:
         title = self._api.window_title(handle) if handle is not None else ""
         window_class = self._api.window_class(handle) if handle is not None else ""
         executable = self._api.executable_name(handle) if handle is not None else None
-        executable_name = Path(executable).name if executable else ""
+        executable_name = (
+            executable.replace("\\", "/").rsplit("/", maxsplit=1)[-1]
+            if executable
+            else ""
+        )
         application_name = (
-            Path(executable_name).stem
+            self._api.application_name(handle)
+            if handle is not None
+            else None
+        ) or (
+            executable_name.rsplit(".", maxsplit=1)[0]
             if executable_name
             else window_class.strip() or "unknown"
         )
