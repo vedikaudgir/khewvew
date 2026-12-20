@@ -23,6 +23,11 @@ class FakeWindowApi:
     def executable_name(self, handle: int) -> str | None:
         return self.executable
 
+    def application_name(self, handle: int) -> str | None:
+        return self.executable.replace("\\", "/").rsplit("/", 1)[-1].removesuffix(
+            ".exe"
+        )
+
     def system_idle_seconds(self) -> float | None:
         return self.idle_seconds
 

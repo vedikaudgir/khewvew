@@ -61,6 +61,11 @@ Write-Host "Installing the declared packaging extra..."
 & $Python -m pip install -e ".[packaging]"
 if ($LASTEXITCODE -ne 0) { throw "Installing packaging dependencies failed." }
 
+$iconDirectory = Join-Path $repositoryRoot "build\icons"
+Write-Host "Generating Windows and macOS application icons..."
+& $Python "tools\build_icons.py" --output-dir $iconDirectory
+if ($LASTEXITCODE -ne 0) { throw "Generating application icons failed." }
+
 $distDirectory = Join-Path $repositoryRoot "dist"
 $workDirectory = Join-Path $repositoryRoot "build\pyinstaller"
 $specDirectory = Join-Path $repositoryRoot "build\spec"
@@ -80,13 +85,16 @@ $pyinstallerArguments = @(
     "--windowed",
     "--onedir",
     "--name", "KhewVew",
+    "--icon", (Join-Path $iconDirectory "KhewVew.ico"),
     "--paths", "src",
     "--distpath", $distDirectory,
     "--workpath", $workDirectory,
     "--specpath", $specDirectory,
     "--add-data", "$(Join-Path $repositoryRoot 'src\khewvew\assets\characters');khewvew\assets\characters",
     "--add-data", "$(Join-Path $repositoryRoot 'src\khewvew\assets\sprites');khewvew\assets\sprites",
+    "--add-data", "$(Join-Path $repositoryRoot 'src\khewvew\assets\pets');khewvew\assets\pets",
     "--collect-all", "langgraph",
+    "--hidden-import", "khewvew.platforms.windows",
     "--hidden-import", "win32api",
     "--hidden-import", "win32con",
     "--hidden-import", "win32gui",

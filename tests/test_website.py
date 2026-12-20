@@ -65,5 +65,7 @@ def test_download_controls_require_a_published_release_asset() -> None:
     assert 'data-download-button disabled' in markup
     assert "releases/latest" in script
     assert "KhewVew-Setup-" in script
+    assert "KhewVew-macos-" in script
     assert "installer.browser_download_url" in script
-    assert "No Windows installer has been published yet" in script
+    assert "Choose a macOS build" in script
+    assert "Apple Silicon (arm64) or Intel (x86_64)" in script

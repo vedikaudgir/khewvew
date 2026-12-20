@@ -24,6 +24,12 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QWidget
 
+from khewvew.pets import (
+    DEFAULT_PET_ID,
+    PetDefinition,
+    get_pet_definition,
+)
+
 
 class CharacterMood(str, Enum):
     IDLE = "idle"
@@ -38,6 +44,7 @@ class CharacterMood(str, Enum):
     MOUTH_OPEN = "mouth_open"
     EATING_SPIDER = "eating_spider"
     ANGRY = "angry"
+    VANISHING = "vanishing"
 
 
 class FeedingPhase(str, Enum):
@@ -48,20 +55,6 @@ class FeedingPhase(str, Enum):
     SATISFIED = "satisfied"
 
 
-_MOOD_CLIPS = {
-    CharacterMood.IDLE: "idle",
-    CharacterMood.HAPPY: "happy",
-    CharacterMood.EXCITED: "excited",
-    CharacterMood.CURIOUS: "curious",
-    CharacterMood.SUSPICIOUS: "suspicious",
-    CharacterMood.SLEEPY: "sleepy",
-    CharacterMood.SLEEPING: "sleepy",
-    CharacterMood.SHOCKED: "shocked",
-    CharacterMood.DISAPPOINTED: "suspicious",
-    CharacterMood.MOUTH_OPEN: "mouth_open",
-    CharacterMood.EATING_SPIDER: "eating",
-    CharacterMood.ANGRY: "angry",
-}
 _MOOD_RETURN_MS = {
     CharacterMood.HAPPY: 2400,
     CharacterMood.EXCITED: 1800,
@@ -71,6 +64,7 @@ _MOOD_RETURN_MS = {
     CharacterMood.SHOCKED: 1500,
     CharacterMood.DISAPPOINTED: 2600,
     CharacterMood.MOUTH_OPEN: 850,
+    CharacterMood.VANISHING: 2400,
 }
 _FRAME_INTERVAL_MS = {
     CharacterMood.IDLE: 620,
@@ -85,6 +79,7 @@ _FRAME_INTERVAL_MS = {
     CharacterMood.MOUTH_OPEN: 160,
     CharacterMood.EATING_SPIDER: 180,
     CharacterMood.ANGRY: 470,
+    CharacterMood.VANISHING: 260,
 }
 _CANVAS_SIZE = QSize(64, 64)
 _REFERENCE_ALPHA_BOUNDS = (4, 0, 59, 62)
@@ -93,21 +88,20 @@ _REFERENCE_ALPHA_BOUNDS = (4, 0, 59, 62)
 class CharacterWidget(QWidget):
     """Render the aligned pixel-art character and its animation clips."""
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(
+        self,
+        parent: QWidget | None = None,
+        *,
+        pet_id: str = DEFAULT_PET_ID,
+    ) -> None:
         super().__init__(parent)
-        self._animation_frames = self._load_animation_frames()
-        self._spider_sprite = self._animation_frames["spider"][0]
-        self._spider_bounds = self._alpha_bounds(self._spider_sprite)
-        if self._spider_bounds is None:
-            raise ValueError("The spider sprite is fully transparent.")
-        x0, y0, x1, y1 = self._spider_bounds
-        self._spider_sprite = self._spider_sprite.copy(
-            x0,
-            y0,
-            x1 - x0 + 1,
-            y1 - y0 + 1,
+        self._pet_definition = get_pet_definition(pet_id)
+        self._animation_frames = self._load_animation_frames(self._pet_definition)
+        self._food_sprite = self._load_food_sprite(
+            self._pet_definition,
+            self._animation_frames,
         )
-
+        self._spider_sprite = self._food_sprite
         self._sprites = {
             mood: self._frames_for_mood(mood)[0] for mood in CharacterMood
         }
@@ -134,6 +128,8 @@ class CharacterWidget(QWidget):
 
         self._body_scale = 1.0
         self._body_offset_y = 0.0
+        self._ghost_offset_y = 0.0
+        self._ghost_opacity = 1.0
         self._spider_progress = 0.0
         self._feeding_phase = FeedingPhase.INACTIVE
         self._feeding_remaining = 0
@@ -154,6 +150,30 @@ class CharacterWidget(QWidget):
         self._bounce_animation.setKeyValueAt(0.0, 0.0)
         self._bounce_animation.setKeyValueAt(0.42, -2.4)
         self._bounce_animation.setKeyValueAt(1.0, 0.0)
+
+        self._ghost_float_animation = QPropertyAnimation(
+            self,
+            b"ghostOffsetY",
+            self,
+        )
+        self._ghost_float_animation.setDuration(3000)
+        self._ghost_float_animation.setLoopCount(-1)
+        self._ghost_float_animation.setEasingCurve(QEasingCurve.Type.InOutSine)
+        self._ghost_float_animation.setKeyValueAt(0.0, 0.0)
+        self._ghost_float_animation.setKeyValueAt(0.5, -4.0)
+        self._ghost_float_animation.setKeyValueAt(1.0, 0.0)
+
+        self._ghost_opacity_animation = QPropertyAnimation(
+            self,
+            b"ghostOpacity",
+            self,
+        )
+        self._ghost_opacity_animation.setDuration(3800)
+        self._ghost_opacity_animation.setLoopCount(-1)
+        self._ghost_opacity_animation.setEasingCurve(QEasingCurve.Type.InOutSine)
+        self._ghost_opacity_animation.setKeyValueAt(0.0, 1.0)
+        self._ghost_opacity_animation.setKeyValueAt(0.5, 0.72)
+        self._ghost_opacity_animation.setKeyValueAt(1.0, 1.0)
 
         self._blink_timer = QTimer(self)
         self._blink_timer.setSingleShot(True)
@@ -209,6 +229,24 @@ class CharacterWidget(QWidget):
         self.update()
 
     @Property(float)
+    def ghostOffsetY(self) -> float:
+        return self._ghost_offset_y
+
+    @ghostOffsetY.setter
+    def ghostOffsetY(self, value: float) -> None:
+        self._ghost_offset_y = value
+        self.update()
+
+    @Property(float)
+    def ghostOpacity(self) -> float:
+        return self._ghost_opacity
+
+    @ghostOpacity.setter
+    def ghostOpacity(self, value: float) -> None:
+        self._ghost_opacity = max(0.0, min(1.0, value))
+        self.update()
+
+    @Property(float)
     def expressionOpacity(self) -> float:
         return self._expression_opacity
 
@@ -235,10 +273,62 @@ class CharacterWidget(QWidget):
     def feeding_phase(self) -> FeedingPhase:
         return self._feeding_phase
 
+    @property
+    def pet_id(self) -> str:
+        return self._pet_definition.pet_id
+
+    @property
+    def food_name(self) -> str | None:
+        return self._pet_definition.food_name
+
+    def set_pet(self, pet_id: str) -> None:
+        pet = get_pet_definition(pet_id)
+        if pet.pet_id == self.pet_id:
+            return
+
+        self._cancel_feeding()
+        for timer in (
+            self._frame_timer,
+            self._gaze_timer,
+            self._gaze_hold_timer,
+            self._blink_timer,
+            self._blink_hold_timer,
+            self._idle_action_timer,
+            self._mood_return_timer,
+        ):
+            timer.stop()
+        self._transition_animation.stop()
+        self._pet_definition = pet
+        self._animation_frames = self._load_animation_frames(pet)
+        self._food_sprite = self._load_food_sprite(pet, self._animation_frames)
+        self._spider_sprite = self._food_sprite
+        self._sprites = {
+            mood: self._frames_for_mood(mood)[0] for mood in CharacterMood
+        }
+        self._mood = CharacterMood.IDLE
+        self._active_frames = self._frames_for_mood(self._mood)
+        self._frame_index = 0
+        self._suspend_frame_sequence = False
+        self._display_image = self._active_frames[0].copy()
+        self._transition_from = self._display_image.copy()
+        self._transition_target = self._display_image.copy()
+        self._expression_opacity = 1.0
+        self._update_special_animations()
+        self.update()
+        if self.isVisible():
+            self._schedule_frame_advance()
+            self._schedule_eye_behaviors()
+            self._schedule_idle_action()
+
     @staticmethod
-    def _load_animation_frames() -> dict[str, tuple[QImage, ...]]:
-        directory = Path(__file__).resolve().parent.parent / "assets" / "sprites"
-        groups = set(_MOOD_CLIPS.values()) | {"blink", "spider"}
+    def _load_animation_frames(
+        pet: PetDefinition,
+    ) -> dict[str, tuple[QImage, ...]]:
+        assets_directory = Path(__file__).resolve().parent.parent / "assets"
+        directory = assets_directory / pet.sprite_directory
+        groups = set(pet.mood_clips.values()) | {"blink"}
+        if pet.pet_id == DEFAULT_PET_ID:
+            groups.add("spider")
         clips: dict[str, tuple[QImage, ...]] = {}
         for group in groups:
             group_directory = directory / group
@@ -258,7 +348,7 @@ class CharacterWidget(QWidget):
                 bounds = CharacterWidget._alpha_bounds(image)
                 if bounds is None:
                     raise ValueError(f"Pixel-art frame is fully transparent: {path}")
-                if (
+                if pet.pet_id == DEFAULT_PET_ID and (
                     bounds[0] != _REFERENCE_ALPHA_BOUNDS[0]
                     or bounds[2:] != _REFERENCE_ALPHA_BOUNDS[2:]
                 ):
@@ -269,8 +359,29 @@ class CharacterWidget(QWidget):
             clips[group] = tuple(frames)
         return clips
 
+    @staticmethod
+    def _load_food_sprite(
+        pet: PetDefinition,
+        animation_frames: dict[str, tuple[QImage, ...]],
+    ) -> QImage:
+        if pet.food_sprite is None:
+            return QImage()
+        if pet.pet_id == DEFAULT_PET_ID:
+            sprite = animation_frames["spider"][0]
+        else:
+            path = Path(__file__).resolve().parent.parent / "assets" / pet.food_sprite
+            sprite = QImage(str(path))
+            if sprite.isNull() or not sprite.hasAlphaChannel():
+                raise OSError(f"Missing or invalid food sprite: {path}")
+        bounds = CharacterWidget._alpha_bounds(sprite)
+        if bounds is None:
+            raise ValueError(f"The {pet.food_name} sprite is fully transparent.")
+        x0, y0, x1, y1 = bounds
+        return sprite.copy(x0, y0, x1 - x0 + 1, y1 - y0 + 1)
+
     def _frames_for_mood(self, mood: CharacterMood) -> tuple[QImage, ...]:
-        frames = self._animation_frames[_MOOD_CLIPS[mood]]
+        clip = self._pet_definition.mood_clips[mood.value]
+        frames = self._animation_frames[clip]
         if mood == CharacterMood.SLEEPING:
             return (frames[-1],)
         return frames
@@ -424,13 +535,18 @@ class CharacterWidget(QWidget):
     def _perform_idle_action(self) -> None:
         if self._mood != CharacterMood.IDLE or self._feeding_phase != FeedingPhase.INACTIVE:
             return
-        action = self._rng.choice(("curious", "curious", "sleep", "bounce", "scare"))
+        actions = ("curious", "curious", "sleep", "bounce", "scare")
+        if self._pet_definition.special_behavior == "float_vanish":
+            actions += ("vanish",)
+        action = self._rng.choice(actions)
         if action == "curious":
             self.set_mood(CharacterMood.CURIOUS)
         elif action == "sleep":
             self.set_mood(CharacterMood.SLEEPING)
         elif action == "scare":
             self.set_mood(CharacterMood.MOUTH_OPEN)
+        elif action == "vanish":
+            self.set_mood(CharacterMood.VANISHING)
         else:
             self._bounce_animation.start()
             self._schedule_idle_action()
@@ -440,6 +556,8 @@ class CharacterWidget(QWidget):
             self.set_mood(CharacterMood.IDLE)
 
     def play_feeding(self) -> None:
+        if self._food_sprite.isNull():
+            raise RuntimeError(f"{self._pet_definition.name} does not eat food.")
         self._cancel_feeding()
         self._mood_return_timer.stop()
         self._idle_action_timer.stop()
@@ -470,7 +588,10 @@ class CharacterWidget(QWidget):
         elif self._feeding_phase == FeedingPhase.TEETH:
             self._feeding_phase = FeedingPhase.EATING
             self._mood = CharacterMood.EATING_SPIDER
-            self._active_frames = self._animation_frames["eating"][1:]
+            eating_frames = self._animation_frames[
+                self._pet_definition.mood_clips[CharacterMood.EATING_SPIDER.value]
+            ]
+            self._active_frames = eating_frames[1:] or eating_frames
             self._frame_index = 0
             self._transition_to_image(self._active_frames[0], 200)
             self._feeding_timer.start(1450)
@@ -503,6 +624,27 @@ class CharacterWidget(QWidget):
         if animation.state() == QAbstractAnimation.State.Paused:
             animation.resume()
 
+    def _update_special_animations(self) -> None:
+        if self._pet_definition.special_behavior == "float_vanish":
+            if not self.isVisible():
+                self._pause_animation(self._ghost_float_animation)
+                self._pause_animation(self._ghost_opacity_animation)
+                return
+            for animation in (
+                self._ghost_float_animation,
+                self._ghost_opacity_animation,
+            ):
+                if animation.state() == QAbstractAnimation.State.Stopped:
+                    animation.start()
+                else:
+                    self._resume_animation(animation)
+            return
+
+        self._ghost_float_animation.stop()
+        self._ghost_opacity_animation.stop()
+        self.ghostOffsetY = 0.0
+        self.ghostOpacity = 1.0
+
     def showEvent(self, event: QShowEvent) -> None:
         super().showEvent(event)
         if self._breathing_animation.state() == QAbstractAnimation.State.Stopped:
@@ -513,8 +655,11 @@ class CharacterWidget(QWidget):
             self._transition_animation,
             self._bounce_animation,
             self._spider_animation,
+            self._ghost_float_animation,
+            self._ghost_opacity_animation,
         ):
             self._resume_animation(animation)
+        self._update_special_animations()
         if self._frame_remaining:
             self._frame_timer.start(self._frame_remaining)
             self._frame_remaining = 0
@@ -538,6 +683,8 @@ class CharacterWidget(QWidget):
             self._transition_animation,
             self._bounce_animation,
             self._spider_animation,
+            self._ghost_float_animation,
+            self._ghost_opacity_animation,
         ):
             self._pause_animation(animation)
         for timer in (
@@ -572,15 +719,18 @@ class CharacterWidget(QWidget):
         painter.translate(90, 180 + self.bodyOffsetY)
         painter.scale(self.bodyScale, self.bodyScale)
         painter.translate(-90, -180)
+        if self._pet_definition.special_behavior == "float_vanish":
+            painter.setOpacity(self.ghostOpacity)
+            painter.translate(0, self.ghostOffsetY)
         painter.drawImage(QRectF(0, 0, 180, 180), self._display_image)
         if self._feeding_phase in (FeedingPhase.APPROACH, FeedingPhase.TEETH):
-            self._draw_approaching_spider(painter)
+            self._draw_approaching_food(painter)
         painter.end()
 
-    def _draw_approaching_spider(self, painter: QPainter) -> None:
+    def _draw_approaching_food(self, painter: QPainter) -> None:
         progress = self.spiderProgress
         start_x, start_y = 168.0, 92.0
         target_x, target_y = 105.0, 122.0
         x = start_x + (target_x - start_x) * progress
         y = start_y + (target_y - start_y) * progress
-        painter.drawImage(QRectF(x - 10, y - 10, 20, 20), self._spider_sprite)
+        painter.drawImage(QRectF(x - 10, y - 10, 20, 20), self._food_sprite)

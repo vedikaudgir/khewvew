@@ -1,0 +1,130 @@
+name: macOS release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing semantic version tag, for example v0.1.0
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: khewvew-release-${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - architecture: arm64
+            runner: macos-15
+          - architecture: x86_64
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/tags/{0}', inputs.tag) || github.ref }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Resolve release version and notes
+        id: release
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          tag="$RELEASE_TAG"
+          if [[ ! "$tag" =~ ^v([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?)$ ]]; then
+            echo "Release tag must use semantic versioning, for example v0.1.0." >&2
+            exit 1
+          fi
+          version="${BASH_REMATCH[1]}"
+          notes="release-notes/v${version}.md"
+          if [[ ! -f "$notes" ]]; then
+            echo "Release notes are missing: $notes" >&2
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "notes=$notes" >> "$GITHUB_OUTPUT"
+
+      - name: Install application and packaging dependencies
+        run: python -m pip install -e ".[dev,packaging]"
+
+      - name: Run test suite
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python -m pytest
+
+      - name: Build and verify macOS app bundle
+        run: bash scripts/build_macos.sh "${{ matrix.architecture }}"
+
+      - name: Upload architecture-specific app archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: KhewVew-macos-${{ matrix.architecture }}
+          path: dist/KhewVew-macos-${{ matrix.architecture }}.zip
+          if-no-files-found: error
+          retention-days: 1
+
+  publish-release:
+    needs: build-and-release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/tags/{0}', inputs.tag) || github.ref }}
+
+      - name: Resolve release version and notes
+        id: release
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          tag="$RELEASE_TAG"
+          if [[ ! "$tag" =~ ^v([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?)$ ]]; then
+            echo "Release tag must use semantic versioning, for example v0.1.0." >&2
+            exit 1
+          fi
+          version="${BASH_REMATCH[1]}"
+          notes="release-notes/v${version}.md"
+          if [[ ! -f "$notes" ]]; then
+            echo "Release notes are missing: $notes" >&2
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "notes=$notes" >> "$GITHUB_OUTPUT"
+
+      - name: Download macOS app archives
+        uses: actions/download-artifact@v4
+        with:
+          pattern: KhewVew-macos-*
+          path: dist
+          merge-multiple: true
+
+      - name: Publish macOS app bundles
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.release.outputs.tag }}
+          name: KhewVew ${{ steps.release.outputs.tag }}
+          body_path: ${{ steps.release.outputs.notes }}
+          files: dist/KhewVew-macos-*.zip
+          fail_on_unmatched_files: true
+          draft: false
+          prerelease: false

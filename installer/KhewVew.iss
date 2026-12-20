@@ -10,6 +10,7 @@ AppId={{B56DA87A-257B-4ED1-A513-AD0EAFB4D450}
 AppName=KhewVew
 AppVersion={#AppVersion}
 AppPublisher=KhewVew
+SetupIconFile={#SourceRoot}\build\icons\KhewVew.ico
 DefaultDirName={localappdata}\Programs\KhewVew
 DefaultGroupName=KhewVew
 DisableProgramGroupPage=yes

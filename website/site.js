@@ -1,6 +1,10 @@
 const repository = "vedikaudgir/khewvew";
 const releaseEndpoint = `https://api.github.com/repos/${repository}/releases/latest`;
-const assetPattern = /^KhewVew-Setup-(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)\.exe$/;
+const windowsAssetPattern = /^KhewVew-Setup-(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)\.exe$/;
+const macAssetPattern = /^KhewVew-macos-(arm64|x86_64)\.zip$/;
+const browserPlatform = navigator.userAgentData?.platform || navigator.platform;
+const isMacOS = /mac/i.test(browserPlatform);
+const isWindows = /win/i.test(browserPlatform);
 
 const downloadButtons = [...document.querySelectorAll("[data-download-button]")];
 const releaseStatuses = [...document.querySelectorAll("[data-release-status]")];
@@ -9,7 +13,7 @@ const releasePage = document.querySelector("[data-release-page]");
 function showReleaseUnavailable(message) {
   for (const button of downloadButtons) {
     button.disabled = true;
-    button.textContent = "No Windows release yet";
+    button.textContent = "No release yet";
   }
   for (const status of releaseStatuses) status.textContent = message;
 }
@@ -21,33 +25,47 @@ async function connectLatestRelease() {
     });
     if (!response.ok) {
       if (response.status === 404) {
-        showReleaseUnavailable("No Windows installer has been published yet. Check back after the first GitHub release.");
+        showReleaseUnavailable("No installer or app bundle has been published yet. Check back after the first GitHub release.");
         return;
       }
       throw new Error(`GitHub Releases returned ${response.status}`);
     }
 
     const release = await response.json();
-    const installer = release.assets.find((asset) => assetPattern.test(asset.name));
-    if (!installer || release.draft || release.prerelease) {
-      showReleaseUnavailable("The latest release does not include a public Windows installer yet.");
+    if (release.draft || release.prerelease) {
+      showReleaseUnavailable("The latest release is not a public stable release yet.");
       return;
     }
 
-    const version = installer.name.match(assetPattern)[1];
+    const installer = release.assets.find((asset) => windowsAssetPattern.test(asset.name));
+    const macBundles = release.assets.filter((asset) => macAssetPattern.test(asset.name));
+    const version = release.tag_name.replace(/^v/, "");
+    let downloadUrl = release.html_url;
+    let buttonText = `View platform downloads · v${version}`;
+    let statusText = `Latest stable release: v${version} · hosted on GitHub`;
+
+    if (isWindows && installer) {
+      downloadUrl = installer.browser_download_url;
+      buttonText = `Download for Windows · v${version}`;
+    } else if (isMacOS && macBundles.length) {
+      buttonText = `Choose a macOS build · v${version}`;
+      statusText = `Choose Apple Silicon (arm64) or Intel (x86_64) in GitHub Releases.`;
+    } else if ((isWindows && !installer) || (isMacOS && !macBundles.length)) {
+      showReleaseUnavailable("A build for this platform is not available in the latest release yet.");
+      return;
+    }
+
     for (const button of downloadButtons) {
       button.disabled = false;
-      button.textContent = `Download for Windows · v${version}`;
-      button.addEventListener("click", () => {
-        window.location.assign(installer.browser_download_url);
-      });
+      button.textContent = buttonText;
+      button.addEventListener("click", () => window.location.assign(downloadUrl));
     }
     for (const status of releaseStatuses) {
-      status.textContent = `Latest stable release: v${version} · hosted on GitHub`;
+      status.textContent = statusText;
     }
     releasePage.href = release.html_url;
   } catch (error) {
-    showReleaseUnavailable("Couldn’t check GitHub Releases right now. The installer will only appear here after it’s published.");
+    showReleaseUnavailable("Couldn’t check GitHub Releases right now. Downloads appear here after they’re published.");
     console.warn("Unable to load the latest KhewVew release.", error);
   }
 }

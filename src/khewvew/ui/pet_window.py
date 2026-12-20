@@ -2,21 +2,33 @@ from __future__ import annotations
 
 import logging
 
-from PySide6.QtCore import QPoint, QTimer, Qt
-from PySide6.QtGui import QCloseEvent, QKeySequence, QMouseEvent, QShortcut
-from PySide6.QtWidgets import QApplication, QMenu, QWidget
+from PySide6.QtCore import QPoint, QRect, QTimer, Qt, Signal
+from PySide6.QtGui import (
+    QCloseEvent,
+    QKeySequence,
+    QMouseEvent,
+    QScreen,
+    QShortcut,
+    QShowEvent,
+)
+from PySide6.QtWidgets import QApplication, QDialog, QMenu, QWidget
 
 from khewvew.activity.monitor import ActivityMonitor
 from khewvew.activity.types import ActivityLabel
 from khewvew.config import AppConfig
+from khewvew.pets import DEFAULT_PET_ID, get_pet_definition
+from khewvew.platforms import configure_pet_window
 from khewvew.storage.pet_state import PetState, PetStateStore
 from khewvew.ui.character import CharacterMood, CharacterWidget, FeedingPhase
+from khewvew.ui.pet_selection import PetSelectionDialog
 
 
 _LOGGER = logging.getLogger("khewvew.ui.pet_window")
 
 
 class PetWindow(QWidget):
+    pet_changed = Signal(str)
+
     def __init__(
         self,
         config: AppConfig,
@@ -28,14 +40,18 @@ class PetWindow(QWidget):
         self._press_position: QPoint | None = None
         self._is_dragging = False
         self._hide_on_close = False
+        self._platform_window_configured = False
+        self._connected_screens: list[QScreen] = []
         self._owns_state_store = state_store is None
         self._state_store = state_store or PetStateStore(":memory:")
         self._activity_monitor = activity_monitor
         self._pet_state = self._state_store.load()
+        self._selected_pet_id = self._state_store.get_selected_pet(DEFAULT_PET_ID)
+        self._selected_pet = get_pet_definition(self._selected_pet_id)
         self._recent_clicks = 0
         self._interaction_menu: QMenu | None = None
         self.setWindowTitle(config.app_name)
-        self.setToolTip("KhewVew")
+        self.setToolTip(self._selected_pet.name)
         self.setWindowFlags(
             Qt.WindowType.FramelessWindowHint
             | Qt.WindowType.WindowStaysOnTopHint
@@ -43,7 +59,12 @@ class PetWindow(QWidget):
         )
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.setFixedSize(config.window_width, config.window_height)
-        self._character = CharacterWidget(self)
+        self._place_at_screen_corner()
+        self._connect_screen_geometry()
+        self._character = CharacterWidget(
+            self,
+            pet_id=self._selected_pet_id,
+        )
         self._character.setGeometry(self.rect())
         self._hunger_timer = QTimer(self)
         self._hunger_timer.setInterval(60_000)
@@ -70,7 +91,7 @@ class PetWindow(QWidget):
                 lambda selected_mood=mood: self._character.set_mood(selected_mood)
             )
             self._mood_shortcuts.append(shortcut)
-        if self._pet_state.is_hungry:
+        if self._selected_pet.food_name is not None and self._pet_state.is_hungry:
             self._character.set_mood(CharacterMood.ANGRY)
 
     def set_hide_on_close(self, enabled: bool) -> None:
@@ -79,6 +100,28 @@ class PetWindow(QWidget):
     @property
     def pet_state(self) -> PetState:
         return self._pet_state
+
+    @property
+    def selected_pet_id(self) -> str:
+        return self._selected_pet_id
+
+    def set_selected_pet(self, pet_id: str) -> None:
+        pet = get_pet_definition(pet_id)
+        if pet.pet_id == self._selected_pet_id:
+            return
+        self._character.set_pet(pet.pet_id)
+        self._state_store.set_selected_pet(pet.pet_id)
+        self._selected_pet_id = pet.pet_id
+        self._selected_pet = pet
+        self.setToolTip(pet.name)
+        if pet.food_name is not None and self._pet_state.is_hungry:
+            self._character.set_mood(CharacterMood.ANGRY)
+        self.pet_changed.emit(pet.pet_id)
+
+    def choose_pet(self) -> None:
+        dialog = PetSelectionDialog(self._selected_pet_id, self)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self.set_selected_pet(dialog.selected_pet_id)
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
         if event.button() == Qt.MouseButton.LeftButton:
@@ -115,9 +158,80 @@ class PetWindow(QWidget):
             self._is_dragging = False
             if was_click:
                 self._handle_pet_click(event.globalPosition().toPoint())
+            else:
+                self._keep_on_screen()
             event.accept()
             return
         super().mouseReleaseEvent(event)
+
+    def showEvent(self, event: QShowEvent) -> None:
+        super().showEvent(event)
+        if not self._platform_window_configured:
+            QTimer.singleShot(0, self._configure_platform_window)
+
+    def _configure_platform_window(self) -> None:
+        self._platform_window_configured = True
+        configure_pet_window(self)
+
+    def _place_at_screen_corner(self) -> None:
+        screen = QApplication.primaryScreen()
+        if screen is None:
+            return
+        # QScreen geometry is in device-independent coordinates, including on Retina.
+        geometry = screen.availableGeometry()
+        margin = 16
+        self.move(
+            max(geometry.left(), geometry.right() + 1 - self.width() - margin),
+            max(geometry.top(), geometry.bottom() + 1 - self.height() - margin),
+        )
+
+    def _connect_screen_geometry(self) -> None:
+        application = QApplication.instance()
+        if application is None:
+            return
+        for screen in application.screens():
+            self._connect_screen(screen)
+        application.screenAdded.connect(self._connect_screen)
+        application.screenRemoved.connect(self._handle_screen_removed)
+
+    def _connect_screen(self, screen: QScreen) -> None:
+        if screen in self._connected_screens:
+            return
+        screen.geometryChanged.connect(self._keep_on_screen)
+        screen.availableGeometryChanged.connect(self._keep_on_screen)
+        screen.logicalDotsPerInchChanged.connect(self._keep_on_screen)
+        self._connected_screens.append(screen)
+
+    def _handle_screen_removed(self, _screen: QScreen) -> None:
+        self._keep_on_screen()
+
+    def _keep_on_screen(self, *_: object) -> None:
+        screens = QApplication.screens()
+        if not screens:
+            return
+        center = self.frameGeometry().center()
+        screen = QApplication.screenAt(center)
+        if screen is None:
+            screen = min(
+                screens,
+                key=lambda candidate: self._distance_to_screen(
+                    center,
+                    candidate.availableGeometry(),
+                ),
+            )
+        geometry = screen.availableGeometry()
+        maximum_x = max(geometry.left(), geometry.right() + 1 - self.width())
+        maximum_y = max(geometry.top(), geometry.bottom() + 1 - self.height())
+        self.move(
+            min(max(self.x(), geometry.left()), maximum_x),
+            min(max(self.y(), geometry.top()), maximum_y),
+        )
+
+    @staticmethod
+    def _distance_to_screen(position: QPoint, geometry: QRect) -> int:
+        nearest_x = min(max(position.x(), geometry.left()), geometry.right())
+        nearest_y = min(max(position.y(), geometry.top()), geometry.bottom())
+        return abs(position.x() - nearest_x) + abs(position.y() - nearest_y)
 
     def _handle_pet_click(self, position: QPoint) -> None:
         self._refresh_pet_state()
@@ -125,7 +239,7 @@ class PetWindow(QWidget):
             self._interaction_menu.close()
         self._recent_clicks += 1
         self._click_reset_timer.start()
-        if self._pet_state.is_hungry:
+        if self._selected_pet.food_name is not None and self._pet_state.is_hungry:
             self._character.set_mood(CharacterMood.ANGRY)
         elif self._recent_clicks == 1:
             self._character.set_mood(CharacterMood.EXCITED)
@@ -140,13 +254,23 @@ class PetWindow(QWidget):
     def _build_interaction_menu(self) -> QMenu:
         self._refresh_pet_state()
         menu = QMenu(self)
-        hunger_label = "Hungry" if self._pet_state.is_hungry else "Hunger"
-        status = menu.addAction(f"{hunger_label}: {self._pet_state.hunger}%")
-        status.setEnabled(False)
+        if self._selected_pet.food_name is not None:
+            hunger_label = "Hungry" if self._pet_state.is_hungry else "Hunger"
+            status = menu.addAction(f"{hunger_label}: {self._pet_state.hunger}%")
+            status.setEnabled(False)
+            menu.addSeparator()
+            feed_action = menu.addAction(
+                f"Feed {self._selected_pet.food_name.capitalize()}"
+            )
+            feed_action.triggered.connect(self.feed_pet)
+        else:
+            status = menu.addAction(
+                f"{self._selected_pet.name} is happily floating"
+            )
+            status.setEnabled(False)
         menu.addSeparator()
-        feed_action = menu.addAction("Feed Spider")
-        feed_action.setEnabled(True)
-        feed_action.triggered.connect(self.feed_spider)
+        choose_pet_action = menu.addAction("Choose Pet")
+        choose_pet_action.triggered.connect(self.choose_pet)
         menu.addSeparator()
         self.add_activity_controls(menu)
         return menu
@@ -202,7 +326,10 @@ class PetWindow(QWidget):
     def _handle_activity_reaction(self, reaction: str) -> None:
         self._refresh_pet_state()
         if (
-            self._pet_state.is_hungry
+            (
+                self._selected_pet.food_name is not None
+                and self._pet_state.is_hungry
+            )
             or self._character.feeding_phase != FeedingPhase.INACTIVE
         ):
             return
@@ -222,11 +349,19 @@ class PetWindow(QWidget):
             _LOGGER.warning("Ignored unsupported activity reaction: %s", reaction)
 
     def feed_spider(self) -> None:
-        self._pet_state = self._state_store.feed_spider()
+        self.feed_pet()
+
+    def feed_pet(self) -> None:
+        food_name = self._selected_pet.food_name
+        if food_name is None:
+            raise RuntimeError(f"{self._selected_pet.name} does not eat food.")
+        self._pet_state = self._state_store.feed_food(food_name)
         self._character.play_feeding()
 
     def _refresh_pet_state(self) -> None:
         self._pet_state = self._state_store.load()
+        if self._selected_pet.food_name is None:
+            return
         if (
             self._pet_state.is_hungry
             and self._character.feeding_phase == FeedingPhase.INACTIVE

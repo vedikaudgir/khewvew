@@ -4,6 +4,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import QMenu, QSystemTrayIcon
 
+from khewvew.pets import get_pet_definition
 from khewvew.ui.pet_window import PetWindow
 
 
@@ -27,18 +28,28 @@ class PetTrayIcon(QSystemTrayIcon):
         super().__init__(create_tray_icon(), pet_window)
         self._pet_window = pet_window
         menu = QMenu()
-        show_action = menu.addAction("Show KhewVew")
-        show_action.triggered.connect(self._pet_window.show)
-        hide_action = menu.addAction("Hide KhewVew")
-        hide_action.triggered.connect(self._pet_window.hide)
+        pet_name = get_pet_definition(pet_window.selected_pet_id).name
+        self._show_action = menu.addAction(f"Show {pet_name}")
+        self._show_action.triggered.connect(self._pet_window.show)
+        self._hide_action = menu.addAction(f"Hide {pet_name}")
+        self._hide_action.triggered.connect(self._pet_window.hide)
         menu.addSeparator()
+        choose_action = menu.addAction("Choose Your Pet")
+        choose_action.triggered.connect(self._pet_window.choose_pet)
         self._pet_window.add_activity_controls(menu)
         menu.addSeparator()
         quit_action = menu.addAction("Quit")
         quit_action.triggered.connect(self._quit)
         self.setContextMenu(menu)
         self.activated.connect(self._on_activated)
-        self.setToolTip("KhewVew")
+        self._pet_window.pet_changed.connect(self._update_pet_name)
+        self.setToolTip(pet_name)
+
+    def _update_pet_name(self, pet_id: str) -> None:
+        pet_name = get_pet_definition(pet_id).name
+        self._show_action.setText(f"Show {pet_name}")
+        self._hide_action.setText(f"Hide {pet_name}")
+        self.setToolTip(pet_name)
 
     def _on_activated(self, reason: QSystemTrayIcon.ActivationReason) -> None:
         if reason == QSystemTrayIcon.ActivationReason.DoubleClick:
