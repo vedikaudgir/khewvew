@@ -53,7 +53,7 @@ function updateSelectedPet(petId) {
   }
 
   document.querySelector(".hero-pet-button").setAttribute("aria-label", `Say hello to ${pet.name}`);
-  heroScene.setAttribute("aria-label", `An animated ${pet.name} floating beside a tiny desktop window`);
+  heroScene.setAttribute("aria-label", `An animated ${pet.name} floating on a soft pastel backdrop`);
   heroScene.dataset.pet = petId;
   speechBubble.textContent = `${pet.name === "KhewVew" ? "khewvew" : `hi, ${pet.name}`}!`;
   petSelectionStatus.textContent = `${pet.name} is coming along for the tour. Choose a mood or say hello.`;

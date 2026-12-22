@@ -125,3 +125,17 @@ def test_page_documents_verified_identity_and_accessibility() -> None:
         encoding="utf-8"
     )
     assert 'path: website' in workflow
+
+
+def test_layout_uses_full_width_sections_and_responsive_pet_cards() -> None:
+    markup, _, _ = _read_page()
+    styles = (_WEBSITE / "styles.css").read_text(encoding="utf-8")
+
+    assert ".section-wrap { width: 100%;" in styles
+    assert ".pet-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));" in styles
+    assert "@media (max-width: 960px)" in styles
+    assert "@media (max-width: 365px)" in styles
+    assert "appearance: none;" in styles
+    assert "desktop-window" not in markup
+    assert "desktop-window" not in styles
+    assert "calc((100vw - 1200px) / 2)" not in styles
